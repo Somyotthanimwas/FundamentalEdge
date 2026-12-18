@@ -10,7 +10,7 @@
 #include <cctype>
 namespace {
 struct B{std::string d;double h=0,l=0,c=0,v=0;};
-struct R{std::string s,d,trend,signal;double c=0,e20=0,e50=0,e200=0,st=0,macd=0,ms=0,mh=0,rsi=0,vr=0,sup=0,res=0,entry=0,stop=0,t1=0,t2=0,rr1=0,rr2=0;int score=0;};
+struct R{std::string s,d,trend,signal;bool breakout=false;double c=0,e20=0,e50=0,e200=0,st=0,macd=0,ms=0,mh=0,rsi=0,vr=0,sup=0,res=0,entry=0,stop=0,t1=0,t2=0,rr1=0,rr2=0;int score=0;};
 std::vector<std::string> split(const std::string&s){std::vector<std::string>v;std::string x;bool q=false;for(char c:s){if(c=='"')q=!q;else if(c==','&&!q){v.push_back(x);x.clear();}else x+=c;}v.push_back(x);return v;}
 std::string trim(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==s.npos)return "";return s.substr(a,s.find_last_not_of(" \t\r\n")-a+1);}
 double val(const std::string&s){try{size_t n;double x=std::stod(s,&n);return n==s.size()&&std::isfinite(x)?x:0;}catch(...){return 0;}}
@@ -34,9 +34,9 @@ bool ThaiSwingScanner::Run(const std::filesystem::path&root,const std::filesyste
  std::vector<R> rows;size_t shortN=0;
  for(auto&kv:data){auto&b=kv.second;std::sort(b.begin(),b.end(),[](const B&a,const B&c){return a.d<c.d;});b.erase(std::unique(b.begin(),b.end(),[](const B&a,const B&c){return a.d==c.d;}),b.end());if(b.size()<205){shortN++;continue;}size_t n=b.size()-1;double c=b[n].c,a=atr(b,n),r=rsi(b,n);if(a<=0)continue;double e20=ema(b,n,20),e50=ema(b,n,50),e200=ema(b,n,200);M m=macd(b,n),mp=macd(b,n-1);T t=supertrend(b,n);double av=0;for(size_t j=n-20;j<n;j++)av+=b[j].v;av/=20;double vr=av>0?b[n].v/av:0,sup=b[n-20].l,res=b[n-20].h;for(size_t j=n-19;j<n;j++){sup=std::min(sup,b[j].l);res=std::max(res,b[j].h);}
  R x;x.s=kv.first;x.d=b[n].d;x.c=c;x.e20=e20;x.e50=e50;x.e200=e200;x.st=t.line;x.trend=t.bull?"BULLISH":"BEARISH";x.macd=m.line;x.ms=m.sig;x.mh=m.hist;x.rsi=r;x.vr=vr;x.sup=sup;x.res=res;x.entry=c;x.stop=(t.line>0&&t.line<c)?std::max(t.line,c*0.95):c*0.95;double risk=c-x.stop;x.t1=c+2*risk;x.t2=c+3*risk;x.rr1=2;x.rr2=3;
- if(c>e20)x.score+=10;if(e20>e50)x.score+=15;if(e50>e200)x.score+=15;if(t.bull)x.score+=15;if(m.hist>0)x.score+=10;if(m.hist>mp.hist)x.score+=5;if(r>=50&&r<=70)x.score+=10;if(vr>=1.2)x.score+=10;if(res>0&&c>res)x.score+=10;x.signal=(x.score>=65&&t.bull&&c>e20&&e20>e50&&r>=50)?"WATCH_BUY":"WATCH";rows.push_back(x);}
+ if(c>e20)x.score+=10;if(e20>e50)x.score+=15;if(e50>e200)x.score+=15;if(t.bull)x.score+=15;if(m.hist>0)x.score+=10;if(m.hist>mp.hist)x.score+=5;if(r>=50&&r<=70)x.score+=10;if(vr>=1.2)x.score+=10;x.breakout=(res>0&&c>res);if(x.breakout)x.score+=10;x.signal=(x.score>=65&&t.bull&&c>e20&&e20>e50&&r>=50)?"WATCH_BUY":"WATCH";rows.push_back(x);}
  std::sort(rows.begin(),rows.end(),[](const R&a,const R&b){return a.score>b.score;});auto outpath=root/"Data"/"thai_swing_results.csv";std::ofstream out(outpath);if(!out)return false;
- out<<"symbol,date,close,signal,score,trend,ema20,ema50,ema200,supertrend,macd,macd_signal,macd_hist,rsi14,volume_ratio_20d,support_20d,resistance_20d,entry,stop,target1,target2,risk_reward_1,risk_reward_2\n"<<std::fixed<<std::setprecision(4);
- for(auto&x:rows)out<<quote(x.s)<<','<<x.d<<','<<x.c<<','<<x.signal<<','<<x.score<<','<<x.trend<<','<<x.e20<<','<<x.e50<<','<<x.e200<<','<<x.st<<','<<x.macd<<','<<x.ms<<','<<x.mh<<','<<x.rsi<<','<<x.vr<<','<<x.sup<<','<<x.res<<','<<x.entry<<','<<x.stop<<','<<x.t1<<','<<x.t2<<','<<x.rr1<<','<<x.rr2<<'\n';
+ out<<"symbol,date,close,signal,score,trend,breakout,ema20,ema50,ema200,supertrend,macd,macd_signal,macd_hist,rsi14,volume_ratio_20d,support_20d,resistance_20d,entry,stop,target1,target2,risk_reward_1,risk_reward_2\n"<<std::fixed<<std::setprecision(4);
+ for(auto&x:rows)out<<quote(x.s)<<','<<x.d<<','<<x.c<<','<<x.signal<<','<<x.score<<','<<x.trend<<','<<(x.breakout?"YES":"NO")<<','<<x.e20<<','<<x.e50<<','<<x.e200<<','<<x.st<<','<<x.macd<<','<<x.ms<<','<<x.mh<<','<<x.rsi<<','<<x.vr<<','<<x.sup<<','<<x.res<<','<<x.entry<<','<<x.stop<<','<<x.t1<<','<<x.t2<<','<<x.rr1<<','<<x.rr2<<'\n';
  out.close();std::cout<<"Current symbols exported: "<<data.size()<<"\nScanned (>=205 bars): "<<rows.size()<<"\nShort history skipped: "<<shortN<<"\nOutput: "<<outpath<<'\n';return bool(out);
 }
