@@ -23,3 +23,16 @@ endif()
 set_target_properties(FundamentalUpdater_rev12 PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
 )
+
+# Independent Thai Swing Scanner; existing Rev12 target remains unchanged.
+add_executable(ThaiSwingScanner
+    source/thai_swing_main.cpp
+    source/ThaiSwingScanner.cpp
+)
+target_include_directories(ThaiSwingScanner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source")
+if(MINGW)
+    target_link_options(ThaiSwingScanner PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
+set_target_properties(ThaiSwingScanner PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
+)
